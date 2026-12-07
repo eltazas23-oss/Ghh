@@ -1,0 +1,160 @@
+INFORME DE AUDITORÍA
+GESTOCAM
+Diagnóstico técnico de la actualización del 7 de diciembre de 2026
+
+NOTA GLOBAL: 7,7/10
+EVOLUCIÓN VS. ANTERIOR: +0,4 puntos
+PREPARACIÓN PARA PRODUCCIÓN: 6,6/10
+
+DIAGNÓSTICO EJECUTIVO
+
+La actualización mejora de forma tangible la madurez técnica del proyecto. Destacan la refactorización de la interfaz Android y React, la limpieza de componentes de visión artificial que no participaban en el flujo principal y la incorporación de vectores compartidos para contrastar Kotlin y TypeScript. La base merece continuidad: no se recomienda reconstruir la aplicación ni cambiar su stack.
+
+La principal reserva: continúa pendiente la confirmación fiable de clics y arrastres globales desde el servicio de accesibilidad. También siguen pendientes la inferencia web fuera del hilo principal y una paridad cuantitativa más rigurosa entre algoritmos de ambas plataformas.
+
+MEJORAS MÁS RELEVANTES
+
+- Android: DetectorScreen.kt se reduce de unas 2.086 a 611 líneas mediante extracción de componentes.
+- Web: App.tsx pasa de unas 1.312 a 84 líneas; la lógica se traslada principalmente a un hook controlador.
+- Visión: se retiran rutas desconectadas y se extraen el clasificador y el validador del modelo.
+- Calidad: se incorporan vectores de referencia compartidos y la batería declarada aumenta de 94 a 100 tests.
+
+RIESGOS QUE SIGUEN ABIERTOS
+
+- P0: Handler.post() confirma el encolado, no la ejecución del gesto de accesibilidad.
+- P1: MediaPipe web sigue usando detectForVideo() síncrono desde el hilo principal.
+- P1: Android continúa limitado a una mano; la ruta bimanual permanece desactivada.
+- P1: los vectores compartidos no garantizan equivalencia temporal: los parámetros difieren entre Kotlin y TypeScript.
+
+ALCANCE DE LA AUDITORÍA
+
+Evaluación estática del código, configuración, recursos y tests declarados. No se han ejecutado pruebas de uso, mediciones de FPS/latencia, validaciones en dispositivos ni una compilación verificada. Las notas no representan resultados de funcionamiento real.
+
+
+1. PUNTUACIONES POR ÁREA
+
+Comparación con la entrega anterior. Las notas reflejan la valoración técnica estática realizada sobre ambas versiones.
+
+Área                                      Anterior   Actual   Lectura
+
+Arquitectura Android                     7,8        8,3      Mejor separación de responsabilidades.
+
+Kotlin y Jetpack Compose                 8,0        8,4      Pantalla principal más modular; quedan archivos grandes.
+
+CameraX y ciclo de vida                  8,0        8,2      Se conserva una canalización sólida y gestión explícita de recursos.
+
+MediaPipe y visión artificial            7,2        7,7      Limpieza de código desconectado y validación extraída.
+
+Algoritmos de gestos                     8,0        7,8      Nuevos filtros y debounce; cambios de umbrales aún por validar.
+
+Procesamiento en tiempo real             7,0        7,4      Mejor organización; inferencia web sigue bloqueando potencialmente el hilo principal.
+
+Memoria y concurrencia                   8,0        8,2      Se mantiene la gestión de frames, callbacks y recursos.
+
+Accesibilidad y acciones globales       7,0        6,4      Persiste la confirmación incorrecta basada en Handler.post().
+
+React y TypeScript                       6,8        7,8      App.tsx muy reducido y responsabilidades extraídas.
+
+Diseño visual                            8,5        8,5      Identidad visual conservada; no se recomienda rediseño.
+
+Persistencia y configuración             6,8        6,8      Hay preferencias sin efecto real y mappings fijos.
+
+Seguridad y privacidad                   8,0        8,2      Validación robusta del modelo y alcance limitado del servicio.
+
+Tests y verificabilidad                  7,8        8,4      100 tests declarados; no consta ejecución satisfactoria.
+
+Mantenibilidad y documentación          6,3        7,0      Refactorización notable; README y metadatos aún genéricos.
+
+Preparación para producción              6,2        6,6      Mejor base, pero faltan correcciones y automatización.
+
+NOTA GLOBAL: 7,7/10 (antes 7,3/10; +0,4).
+PREPARACIÓN PARA PRODUCCIÓN: 6,6/10.
+
+Son valoraciones independientes: la nota global resume la calidad técnica estática, mientras que la segunda estima cuánto falta para considerar el proyecto listo para distribuir con garantías.
+
+
+2. LECTURA TÉCNICA POR BLOQUES
+
+ANDROID Y ARQUITECTURA
+
+La extracción de componentes mejora la mantenibilidad. Aun así, DetectorCoordinator.kt (aprox. 1.431 líneas), GestureControlAccessibilityService.kt (1.040), HandInteractionProcessor.kt (990) y DetectorSheets.kt (1.373) siguen concentrando bastante lógica.
+
+VISIÓN ARTIFICIAL
+
+La eliminación de YuvHandSegmenter y de la ruta ROI no integrada reduce complejidad. Siguen inactivos el modo bimanual (setNumHands(1), enableBimanual=false) y la preferencia enableKalmanRoi como control efectivo del procesamiento.
+
+GESTOS Y PUNTERO
+
+Se añaden debounce y anclaje retardado. También se modifica la semántica del clic de dos dedos y se ajustan beta, tiempos de transición y tolerancia. Son cambios plausibles, pero falta validarlos con secuencias amplias de landmarks.
+
+WEB Y TIEMPO REAL
+
+La refactorización de React es importante, pero detectForVideo() permanece síncrono. El Worker añadido al controlador envía señales periódicas; no ejecuta la inferencia de MediaPipe.
+
+PERSISTENCIA Y MODELO
+
+DataStore y la validación del archivo .task están bien planteados. Persisten preferencias sin efecto y mappings fijos. El modelo no está incluido en los recursos Android y se descarga al detectar conectividad, incluidos datos móviles.
+
+CALIDAD DEL REPOSITORIO
+
+Se declaran 58 tests unitarios Android, 1 instrumentado y 41 TypeScript (100 en total); no equivale a ejecución verificada. El README aún describe una plantilla de AI Studio y faltan workflows CI verificados.
+
+
+3. PLAN DE ACTUACIÓN RECOMENDADO
+
+Orden de intervención propuesto para la siguiente actualización, sin cambiar el diseño visual ni sustituir la arquitectura base.
+
+P0 - CORREGIR LA CONFIRMACIÓN DE ACCIONES GLOBALES
+
+Separar acción encolada, aceptada, completada y cancelada/rechazada. Usar el resultado de dispatchGesture() para la aceptación y su callback para la finalización. No bloquear el hilo de vídeo.
+
+P1 - MOVER LA INFERENCIA WEB A UN WEB WORKER REAL
+
+Ejecutar MediaPipe fuera del hilo principal; transferir frames con el mecanismo compatible y aplicar backpressure y cierre coordinado.
+
+P1 - FORTALECER LA PARIDAD KOTLIN/TYPESCRIPT
+
+Ampliar golden vectors con secuencias realistas y usar parámetros iguales cuando se quiera comparar tiempos y umbrales.
+
+P1 - VALIDAR LOS CAMBIOS DE GESTOS
+
+Comprobar el clic de dos dedos, falsos positivos, velocidad del cursor y transiciones mediante secuencias etiquetadas.
+
+P1 - RESOLVER PREFERENCIAS SIN EFECTO
+
+Integrar de verdad enableKalmanRoi o retirarla de la configuración visible hasta que tenga efecto.
+
+P1 - CERRAR LA ESTRATEGIA DE DISTRIBUCIÓN DEL MODELO
+
+Definir instalación inicial, descarga, uso de datos móviles y comportamiento offline; verificar instalación limpia.
+
+P1 - AUTOMATIZAR COMPILACIONES Y TESTS
+
+Crear CI para compilar Android y web y ejecutar suites en cada cambio.
+
+P1 - PREPARAR LA SIGUIENTE VERSIÓN DISTRIBUIBLE
+
+Incrementar versionCode y actualizar versionName antes del próximo lanzamiento.
+
+P2 - SEGUIR MODULARIZANDO COMPONENTES GRANDES
+
+Dividir por responsabilidades, no solo por tamaño, manteniendo contratos y ciclo de vida claros.
+
+P2 - PROFESIONALIZAR DOCUMENTACIÓN Y METADATOS
+
+Actualizar README, nombre y versión de package.json y documentar build, modelo, permisos y distribución.
+
+
+4. CONCLUSIÓN DEL DIAGNÓSTICO
+
+GestoCam ha avanzado de forma clara. La nueva versión es más modular, elimina complejidad desconectada y mejora la base de pruebas. La nota sube justificadamente de 7,3 a 7,7/10. No recomiendo una reescritura: conviene consolidar esta base y resolver primero la ejecución fiable de acciones, la inferencia web y la paridad algorítmica.
+
+No daría todavía el visto bueno técnico para producción. La preparación para producción queda en 6,6/10. La razón principal no es el diseño ni la elección tecnológica, sino los riesgos pendientes en la confirmación de acciones y la ausencia de validación automatizada y reproducible de algunos comportamientos clave.
+
+VEREDICTO
+
+Continuar sobre la arquitectura actual; no cambiar Kotlin, React ni la identidad visual. La próxima entrega debería ser de consolidación y verificación, no de acumulación de funcionalidades.
+
+CRITERIO DE INTERPRETACIÓN
+
+Las puntuaciones son un juicio técnico comparativo basado en la revisión estática descrita en el diagnóstico de esta actualización. No son métricas instrumentales. No se certifican FPS, latencia, precisión de detección, estabilidad en sesiones largas, aceptación de permisos, funcionamiento en dispositivos ni compilación correcta. Los recuentos de tests corresponden a pruebas declaradas en archivos, no a resultados de ejecución.
